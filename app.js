@@ -70,7 +70,7 @@ function getHref(id){return '#view='+encodeURIComponent(id)+(isPano()?'&mode=360
 function renderHotspots(){
   const h=$('hotspots');h.replaceChildren();
   for(const [destination,x,y,label] of activeScene().links){
-    const b=document.createElement('button');b.className='hotspot';b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Move to '+label);b.title='Move to '+label;
+    const b=document.createElement('button');b.className='hotspot'+(y>=80?' edge-bottom':'');b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Move to '+label);b.title='Move to '+label;
     const circle=document.createElement('span');circle.className='floor-marker';circle.setAttribute('aria-hidden','true');
     const text=document.createElement('span');text.className='hot-label';text.textContent=label;
     b.append(circle,text);b.addEventListener('click',e=>{e.stopPropagation();go(destination)});h.append(b);
