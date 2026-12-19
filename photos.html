@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101210">
+  <meta name="description" content="Explore Maharshi 106's proposed renovation through the original photographic viewpoints.">
+  <title>Maharshi 106 — Renovation photo concepts</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tour" class="tour">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div><div class="brand-name">MAHARSHI <span>106</span></div><div class="brand-sub">PHOTO CONCEPTS · NOT THE 3D MODEL</div></div>
+    </div>
+    <div class="current-location" aria-live="polite"><span id="currentArea">ENTRANCE</span><strong id="currentTitle">Stained-glass entrance</strong></div>
+    <div class="top-actions"><a href="./" id="tourLink" class="text-btn" style="white-space:nowrap;font-weight:600;color:#e7c89d;text-decoration:none">360° tour</a>
+      <div class="toggle" role="group" aria-label="Before and after">
+        <button id="afterBtn" class="selected" aria-pressed="true">Renovated</button><button id="beforeBtn" aria-pressed="false">Original</button>
+      </div>
+      <button class="icon-btn" id="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen"><span class="fullscreen-icon"></span></button>
+      <button class="icon-btn explore-toggle" id="showMap" aria-expanded="false" aria-label="Explore rooms"><span class="map-icon"></span></button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section id="viewport" class="viewport" aria-label="Interactive photograph walkthrough">
+      <div id="backdrop" class="backdrop"></div>
+      <div class="photo-shadow"></div>
+      <canvas id="panoramaCanvas" class="panorama-canvas" aria-label="Interactive spherical room panorama"></canvas>
+      <div id="panoHotspots" class="pano-hotspots" aria-label="360 degree navigation markers"></div>
+      <div id="stage" class="stage">
+        <img id="scenePhoto" class="scene-photo" alt="Renovated Maharshi apartment entrance" draggable="false" fetchpriority="high">
+        <div id="hotspots" class="hotspots"></div>
+      </div>
+      <div class="scene-overlay">
+        <div class="scene-info"><span class="small-label"><i></i> <span id="viewStatus">RENOVATION CONCEPT</span></span><h1 id="sceneTitle">Stained-glass entrance</h1><p id="sceneSubtitle">Enter through the restored original doorway.</p><button id="panoToggle" class="pano-toggle" aria-pressed="false"><span class="pano-symbol">360°</span><span id="panoToggleLabel">Illustrative 360°</span></button></div>
+        <div class="controls" role="group" aria-label="Camera controls">
+          <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="resetView" title="Reset view" aria-label="Reset view"><span class="reset-icon">⟳</span></button>
+        </div>
+      </div>
+      <div class="viewport-foot">
+        <div class="hint-stack"><button id="compass" class="compass" aria-label="Reset panoramic viewing direction" title="Reset viewing direction"><span class="compass-dial"><i id="compassNeedle"></i></span><span><strong id="headingText">000°</strong><small>TURN FREELY</small></span></button><div class="hint"><span id="hintDesktop" class="hint-desktop">Drag to look · Scroll to zoom · Select a marker to move</span><span id="hintTouch" class="hint-touch">Swipe to look · Pinch to zoom · Tap a marker</span></div></div>
+        <div class="next-group">
+          <button id="prevScene" aria-label="Previous viewpoint">Previous</button>
+          <button id="nextScene" class="primary" aria-label="Next viewpoint">Next view</button>
+        </div>
+      </div>
+      <div class="loading" id="loading" role="status">Opening viewpoint…</div>
+    </section>
+    <aside class="sidebar" id="sidebar" aria-label="Rooms and viewpoints">
+      <div class="sidebar-head">
+        <div><span class="eyebrow">EXPLORE</span><h2>Apartment 106</h2></div>
+        <button id="closeMap" class="close-map icon-btn" aria-label="Close room navigation">×</button>
+      </div>
+      <div class="route-preview">
+        <div class="route-header"><span>Photo viewpoint guide</span><button id="routeHelp" class="text-btn" aria-label="About viewpoint route">i</button></div>
+        <div class="route-grid" id="routeGrid"></div>
+        <div class="route-caption">Photo viewpoints · room locations from the original floor plan</div>
+      </div>
+      <div class="area-tabs" id="areaTabs" role="tablist" aria-label="Room categories"></div>
+      <div id="viewList" class="view-list" aria-label="Viewpoints"></div>
+      <div class="sidebar-footer"><span id="progressText">1 of 19 viewpoints</span><div class="progress"><i id="progressBar"></i></div></div>
+    </aside>
+  </main>
+  <footer class="filmstrip">
+    <div class="filmstrip-head"><div><strong id="filmTitle">All viewpoints</strong><span id="filmCount">19 views</span></div><button id="stripToggle" class="text-btn">Hide previews</button></div>
+    <div id="filmItems" class="film-items" tabindex="0" aria-label="All viewpoints"></div>
+  </footer>
+  <dialog id="aboutDialog">
+    <div class="dialog-head"><h2>About this walkthrough</h2><button id="closeAbout" class="icon-btn" aria-label="Close">×</button></div>
+    <p>This photo-based tour uses 19 of your Maharshi 106 reference views alongside AI renovation concepts. The room connections follow the <a href="https://sidnayak2007.github.io/maharshi-106-optimized/" target="_blank" rel="noopener noreferrer">original Maharshi floor layout</a>. These photo concepts are not a measured architectural survey.</p>
+    <p>Choose <strong>360° tour</strong> to turn freely, look at the ceiling and floor, and visit the surrounding viewpoints. The before and after spherical views are AI photographic reconstructions based on the original geometry model and reference photographs, not a real scan. The original photo mode remains available for a faithful fixed-view comparison.</p>
+    <button class="primary dialog-done" id="doneAbout">Continue tour</button>
+  </dialog>
+</div>
+<script type="module" src="app.js?v=8"></script>
+</body>
+</html>
