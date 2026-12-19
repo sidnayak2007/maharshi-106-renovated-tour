@@ -39,14 +39,16 @@ function setCondition(mode){
  condition=mode;openRoom(requestedRoom||current||initialRoom,null,true);
 }
 const viewer=new PanoramaViewer($('panorama'),updateView);
-const canvas=viewer.canvas;
+const viewSurface=$('viewer');
+let previousPortrait=viewSurface.clientWidth<viewSurface.clientHeight;
 const buttons={};
 for(const key of order){
  const r=ROOMS[key],b=document.createElement('button');b.className='room-button';b.innerHTML='<img loading="lazy" alt="" src="assets/'+r.thumb+'-thumb.webp"><span>'+r.label+'</span><i></i>';
  b.addEventListener('click',()=>openRoom(key));$('roomList').append(b);buttons[key]=b;
- const opt=document.createElement('option');opt.value=key;opt.textContent=r.label;$('roomSelect').append(opt);
+ const opt=document.createElement('option');opt.value=key;opt.textContent=r.label;$('roomSelect').append(opt);$('planRoomSelect').append(opt.cloneNode(true));
 }
 $('roomSelect').addEventListener('change',()=>openRoom($('roomSelect').value));
+$('planRoomSelect').addEventListener('change',()=>{$('planDialog').close();openRoom($('planRoomSelect').value)});
 function hotspotAngles(r,link){return [link[1],link[2]];}
 function updateView(){
  if(!current)return;
@@ -55,7 +57,7 @@ function updateView(){
  $('needle').style.transform='rotate('+(-yaw)+'deg)';
  for(const el of $('hotspots').children){
   const l=r.links[Number(el.dataset.index)],angles=hotspotAngles(r,l),p=viewer.project(...angles);
-  el.hidden=!p;if(p){el.style.left=p.x+'px';el.style.top=p.y+'px';}
+  el.hidden=!p;if(p){const half=Math.min(el.offsetWidth/2,viewer.canvas.clientWidth/2-6);const x=Math.max(half+6,Math.min(viewer.canvas.clientWidth-half-6,p.x));el.style.left=x+'px';el.style.top=p.y+'px';}
  }
  const next=nearestLink(r);$('forward').textContent=next&&viewer.project(next[1],next[2])?'Move forward':'Look toward doorway';
 }
@@ -73,7 +75,7 @@ async function openRoom(key,from=null,keepView=false){
   const ok=await viewer.load(panoramaSrc(key,mode),view);
   if(!ok||id!==pending)return;
   current=key;$('roomName').textContent=r.label;
-  $('roomSelect').value=key;for(const k of order){buttons[k].classList.toggle('active',k===key);buttons[k].setAttribute('aria-pressed',String(k===key))}
+  $('roomSelect').value=key;$('planRoomSelect').value=key;for(const k of order){buttons[k].classList.toggle('active',k===key);buttons[k].setAttribute('aria-pressed',String(k===key))}
   $('hotspots').replaceChildren();
   r.links.forEach((l,i)=>{const b=document.createElement('button');b.className='hotspot';b.dataset.index=i;b.innerHTML='<i>›</i><span>'+ROOMS[l[0]].label+'</span>';b.setAttribute('aria-label','Move to '+ROOMS[l[0]].label);b.addEventListener('click',()=>openRoom(l[0],current));$('hotspots').appendChild(b);});
   $('photoLink').href=$('mobilePhotos').href='photos.html#view='+r.thumb+'&condition='+mode;
@@ -81,31 +83,58 @@ async function openRoom(key,from=null,keepView=false){
   for(const l of r.links){const b=document.createElement('button');b.textContent=ROOMS[l[0]].label;b.addEventListener('click',()=>openRoom(l[0],key));$('doorList').append(b)}
   $('loading').classList.remove('show');updateView();
   history.replaceState(null,'','#room='+key+'&condition='+mode);paintPlanSelection();
-  const alternate=new Image();alternate.src=panoramaSrc(key,mode==='before'?'after':'before');
+  if(!navigator.connection?.saveData){const alternate=new Image();alternate.src=panoramaSrc(key,mode==='before'?'after':'before');}
  }catch(e){if(id===pending){$('loading').textContent='View unavailable. Try another room.';console.error(e);}}
 }
-function defaultFov(key){return canvas.clientWidth<canvas.clientHeight?96:key==='passage'?98:key==='living'?96:83}
+function defaultFov(key,portrait=viewSurface.clientWidth<viewSurface.clientHeight){return portrait?96:key==='passage'?98:key==='living'?96:83}
 function nearestLink(r){const heading=viewer.yaw/DEG,diff=x=>Math.abs(((x-heading+540)%360)-180);return [...r.links].sort((a,b)=>diff(a[1])-diff(b[1]))[0]}
 function forward(){
  if(!current)return;const l=nearestLink(ROOMS[current]);if(!l)return;
  if(viewer.project(l[1],l[2]))openRoom(l[0],current);else viewer.reset(l[1],-12,defaultFov(current));
 }
 $('forward').addEventListener('click',forward);
-const pointers=new Map();let lastPinch=0,dragged=false;
-canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);lastPinch=0;dragged=false});
-canvas.addEventListener('pointermove',e=>{
+// Listen on the viewer, rather than the canvas itself: this survives a WebGL-to-CPU fallback.
+const pointers=new Map();let lastPinch=0;
+const pinchDistance=()=>{const a=[...pointers.values()];return a.length>=2?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0};
+viewSurface.addEventListener('pointerdown',e=>{
+ if(e.target!==viewer.canvas||!viewer.ready||(e.pointerType==='mouse'&&e.button!==0))return;
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ viewSurface.setPointerCapture(e.pointerId);
+ lastPinch=pinchDistance();
+});
+viewSurface.addEventListener('pointermove',e=>{
  if(!pointers.has(e.pointerId))return;
  const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
- if(pointers.size===2){const v=[...pointers.values()],dist=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(lastPinch) viewer.zoomBy(dist/lastPinch);lastPinch=dist;dragged=true;}
- else{viewer.turn(e.clientX-prev[0],e.clientY-prev[1]);dragged=true;}
+ if(pointers.size>=2){const distance=pinchDistance();if(lastPinch&&distance>0)viewer.zoomBy(distance/lastPinch);lastPinch=distance;}
+ else{viewer.turn(e.clientX-prev[0],e.clientY-prev[1]);}
 });
-for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{pointers.delete(e.pointerId);lastPinch=0});
-canvas.addEventListener('wheel',e=>{e.preventDefault();viewer.zoomBy(e.deltaY<0?1.11:1/1.11)},{passive:false});
+function clearPointer(e){pointers.delete(e.pointerId);lastPinch=pinchDistance();}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])viewSurface.addEventListener(name,clearPointer);
+window.addEventListener('blur',()=>{pointers.clear();lastPinch=0});
+viewSurface.addEventListener('wheel',e=>{if(e.target!==viewer.canvas)return;e.preventDefault();viewer.zoomBy(e.deltaY<0?1.11:1/1.11)},{passive:false});
 $('zoomIn').onclick=()=>viewer.zoomBy(1.15);$('zoomOut').onclick=()=>viewer.zoomBy(1/1.15);
 $('reset').onclick=()=>{if(current)viewer.reset(ROOMS[current].yaw,-4,defaultFov(current))};
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('experience').requestFullscreen?.();}catch{}};
-window.addEventListener('keydown',e=>{if($('planDialog').open||e.target.tagName==='SELECT')return;let dy=0,dp=0;if(e.key==='ArrowLeft'||e.key==='a')dy=-9*DEG;if(e.key==='ArrowRight'||e.key==='d')dy=9*DEG;if(e.key==='ArrowUp')dp=8*DEG;if(e.key==='ArrowDown')dp=-8*DEG;if(e.key==='w')forward();if(dy||dp){e.preventDefault();viewer.setView(viewer.yaw+dy,viewer.pitch+dp)}});
-window.addEventListener('resize',()=>viewer.render());
+const experience=$('experience'),fullButton=$('fullscreen');
+function syncFull(){const active=!!document.fullscreenElement||experience.classList.contains('immersive');fullButton.setAttribute('aria-pressed',String(active));fullButton.setAttribute('aria-label',active?'Exit fullscreen':'Toggle fullscreen');fullButton.title=active?'Exit fullscreen':'Fullscreen';}
+fullButton.onclick=async()=>{
+ if(experience.classList.contains('immersive')){experience.classList.remove('immersive');syncFull();return;}
+ if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}syncFull();return;}
+ try{if(experience.requestFullscreen){await experience.requestFullscreen();syncFull();return;}}catch{}
+ // iOS and embedded browsers may not support native fullscreen. Hide the chrome instead.
+ experience.classList.add('immersive');syncFull();
+};
+document.addEventListener('fullscreenchange',syncFull);syncFull();
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&experience.classList.contains('immersive')){experience.classList.remove('immersive');syncFull();return}if($('planDialog').open||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON')return;let dy=0,dp=0;if(e.key==='ArrowLeft'||e.key==='a')dy=-9*DEG;if(e.key==='ArrowRight'||e.key==='d')dy=9*DEG;if(e.key==='ArrowUp')dp=8*DEG;if(e.key==='ArrowDown')dp=-8*DEG;if(e.key==='w')forward();if(dy||dp){e.preventDefault();viewer.setView(viewer.yaw+dy,viewer.pitch+dp)}});
+function resizeView(){
+ const portrait=viewSurface.clientWidth<viewSurface.clientHeight;
+ if(portrait!==previousPortrait&&viewer.ready&&current){
+  const oldDefault=defaultFov(current,previousPortrait),newDefault=defaultFov(current,portrait);
+  viewer.setFov(viewer.fov*newDefault/oldDefault);
+ }
+ previousPortrait=portrait;viewer.render();
+}
+if('ResizeObserver' in window)new ResizeObserver(resizeView).observe(viewSurface);
+else window.addEventListener('resize',resizeView);
 const plan=$('floorMap'),ns='http://www.w3.org/2000/svg';
 const svg=(tag,atts,parent=plan)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))e.setAttribute(k,v);parent.append(e);return e};
 function rect(x1,x2,z1,z2,attrs){x1=Math.max(-4.7,x1);z1=Math.max(-5.95,z1);x2=Math.min(5.16,x2);z2=Math.min(4.38,z2);if(x2<=x1||z2<=z1)return;return svg('rect',{x:x1*100,y:z1*100,width:(x2-x1)*100,height:(z2-z1)*100,...attrs})}
@@ -127,7 +156,7 @@ async function setupPlan(){
  paintPlanSelection();
 }
 function paintPlanSelection(){for(const k of Object.keys(planLabels)){planLabels[k].setAttribute('fill',k===current?'#c38939':'#8b927b');planLabels[k].setAttribute('r',k===current?16:12)}}
-function showPlan(){$('planDialog').showModal()}
+function showPlan(){$('planRoomSelect').value=current||requestedRoom;$('planDialog').showModal()}
 $('sideMap').onclick=showPlan;$('mapToggle').onclick=showPlan;$('closePlan').onclick=()=>$('planDialog').close();$('planFree').onclick=()=>$('planDialog').close();
 setupPlan().catch(console.error);
 $('beforeMode').onclick=()=>setCondition('before');$('afterMode').onclick=()=>setCondition('after');

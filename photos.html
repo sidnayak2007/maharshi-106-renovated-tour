@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101210">
   <meta name="description" content="Explore Maharshi 106's proposed renovation through the original photographic viewpoints.">
   <title>Maharshi 106 — Renovation photo concepts</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=mobile-9">
 </head>
 <body>
 <div id="tour" class="tour">
@@ -20,7 +20,7 @@
       <div class="toggle" role="group" aria-label="Before and after">
         <button id="afterBtn" class="selected" aria-pressed="true">Renovated</button><button id="beforeBtn" aria-pressed="false">Original</button>
       </div>
-      <button class="icon-btn" id="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen"><span class="fullscreen-icon"></span></button>
+      <button class="icon-btn" id="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen" aria-pressed="false"><span class="fullscreen-icon"></span></button>
       <button class="icon-btn explore-toggle" id="showMap" aria-expanded="false" aria-label="Explore rooms"><span class="map-icon"></span></button>
     </div>
   </header>
@@ -67,7 +67,7 @@
     </aside>
   </main>
   <footer class="filmstrip">
-    <div class="filmstrip-head"><div><strong id="filmTitle">All viewpoints</strong><span id="filmCount">19 views</span></div><button id="stripToggle" class="text-btn">Hide previews</button></div>
+    <div class="filmstrip-head"><div><strong id="filmTitle">All viewpoints</strong><span id="filmCount">19 views</span></div><button id="stripToggle" class="text-btn" aria-controls="filmItems" aria-expanded="true">Hide previews</button></div>
     <div id="filmItems" class="film-items" tabindex="0" aria-label="All viewpoints"></div>
   </footer>
   <dialog id="aboutDialog">
@@ -77,6 +77,6 @@
     <button class="primary dialog-done" id="doneAbout">Continue tour</button>
   </dialog>
 </div>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=mobile-9"></script>
 </body>
 </html>

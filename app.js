@@ -101,7 +101,7 @@ function updatePanoramaMarkers(viewer){
   $('zoomOut').disabled=viewer.fov>=104.9*DEG;$('zoomIn').disabled=viewer.fov<=28.1*DEG;
   for(const {button,yaw,pitch} of panoMarkerNodes){
     const xy=viewer.project(yaw,pitch);button.hidden=!xy;
-    if(xy){button.style.left=xy.x+'px';button.style.top=xy.y+'px'}
+    if(xy){const half=Math.min(button.offsetWidth/2,viewport.clientWidth/2-6);button.style.left=Math.max(half+6,Math.min(viewport.clientWidth-half-6,xy.x))+'px';button.style.top=xy.y+'px'}
   }
 }
 function renderPanoHotspots(){
@@ -208,7 +208,7 @@ function displayScene(view=null){
   }
   const n=visibleScenes().length,i=tourIndex();
   $('prevScene').disabled=i===0;$('nextScene').disabled=i===n-1;
-  $('prevScene').textContent=isPano()?'Previous room':'Previous';$('nextScene').textContent=isPano()?'Next room':'Next view';
+  $('prevScene').textContent='Previous';$('nextScene').textContent=isPano()?'Next room':'Next view';
   $('filmTitle').textContent=isPano()?'360° room views':'All viewpoints';$('filmCount').textContent=n+' views';
   $('progressText').textContent=(i+1)+' of '+n+(isPano()?' spherical views':' viewpoints');$('progressBar').style.width=((i+1)/n*100)+'%';
   renderRoute();renderList();renderFilm();setButtons();
@@ -233,13 +233,27 @@ $('zoomIn').addEventListener('click',()=>isPano()?panoViewer?.zoomBy(1.2):zoomAt
 $('zoomOut').addEventListener('click',()=>isPano()?panoViewer?.zoomBy(1/1.2):zoomAt(zoom/1.25));
 function resetCamera(){if(isPano()){panoViewer?.reset(activePano().yaw||0,0,viewport.clientWidth<viewport.clientHeight?86:80)}else{zoom=1;panX=0;panY=0;applyTransform()}}
 $('resetView').addEventListener('click',resetCamera);$('compass').addEventListener('click',resetCamera);
-$('stripToggle').addEventListener('click',()=>{const collapsed=document.querySelector('.filmstrip').classList.toggle('collapsed');$('stripToggle').textContent=collapsed?'Show previews':'Hide previews';requestAnimationFrame(()=>resize())});
-$('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement){await document.exitFullscreen()}else{await document.documentElement.requestFullscreen()}}catch{document.querySelector('.filmstrip').classList.toggle('collapsed');resize()}});
+function setStripCollapsed(collapsed){
+ document.querySelector('.filmstrip').classList.toggle('collapsed',collapsed);$('stripToggle').textContent=collapsed?'Show previews':'Hide previews';
+ $('stripToggle').setAttribute('aria-expanded',String(!collapsed));requestAnimationFrame(()=>resize());
+}
+$('stripToggle').addEventListener('click',()=>setStripCollapsed(!document.querySelector('.filmstrip').classList.contains('collapsed')));
+// Preserve the image area on short screens; previews can always be expanded on demand.
+if(matchMedia('(max-width:430px) and (max-height:650px), (orientation:landscape) and (max-height:550px)').matches)setStripCollapsed(true);
+const tour=$('tour'),fullButton=$('fullscreen');
+function syncFull(){const active=!!document.fullscreenElement||tour.classList.contains('immersive');fullButton.setAttribute('aria-pressed',String(active));fullButton.setAttribute('aria-label',active?'Exit fullscreen':'Toggle fullscreen');fullButton.title=active?'Exit fullscreen':'Fullscreen';}
+fullButton.addEventListener('click',async()=>{
+ if(tour.classList.contains('immersive')){tour.classList.remove('immersive');syncFull();resize();return}
+ if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}syncFull();return}
+ try{if(tour.requestFullscreen){await tour.requestFullscreen();syncFull();return}}catch{}
+ tour.classList.add('immersive');syncFull();resize();
+});
+document.addEventListener('fullscreenchange',syncFull);syncFull();
 $('routeHelp').addEventListener('click',()=>$('aboutDialog').showModal());$('closeAbout').addEventListener('click',()=>$('aboutDialog').close());$('doneAbout').addEventListener('click',()=>$('aboutDialog').close());
 const inputExcluded=e=>!!e.target.closest('button,.viewport-foot,.controls');
 viewport.addEventListener('wheel',e=>{if(!loaded||inputExcluded(e))return;e.preventDefault();if(isPano())panoViewer?.zoomBy(Math.exp(-e.deltaY*.001));else zoomAt(zoom*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 viewport.addEventListener('pointerdown',e=>{
-  if(inputExcluded(e)||!loaded)return;
+  if(inputExcluded(e)||!loaded||(e.pointerType==='mouse'&&e.button!==0))return;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   viewport.setPointerCapture(e.pointerId);viewport.classList.add('dragging');
   if(pointers.size===1){dragStart={x:e.clientX,y:e.clientY,panX,panY};moved=false;pinch=null}
@@ -259,11 +273,13 @@ viewport.addEventListener('pointermove',e=>{
   }
 });
 function endPointer(e){pointers.delete(e.pointerId);if(pointers.size===1){const [p]=pointers.values();dragStart={x:p.x,y:p.y,panX,panY};pinch=null}else if(pointers.size===0){viewport.classList.remove('dragging');dragStart=null;pinch=null}}
-viewport.addEventListener('pointerup',endPointer);viewport.addEventListener('pointercancel',endPointer);
+viewport.addEventListener('pointerup',endPointer);viewport.addEventListener('pointercancel',endPointer);viewport.addEventListener('lostpointercapture',endPointer);
+window.addEventListener('blur',()=>{pointers.clear();dragStart=null;pinch=null;viewport.classList.remove('dragging')});
 viewport.addEventListener('dblclick',e=>{if(!inputExcluded(e)){if(isPano())panoViewer?.setFov(panoViewer.fov<60*DEG?80*DEG:42*DEG);else zoomAt(zoom===1?1.8:1,e.clientX,e.clientY)}});
 window.addEventListener('keydown',e=>{
   if(e.target.closest('input,dialog')||$('aboutDialog').open||e.ctrlKey||e.altKey||e.metaKey)return;
   const k=e.key.toLowerCase();
+  if(k==='escape'&&tour.classList.contains('immersive')){tour.classList.remove('immersive');syncFull();resize();return}
   if(isPano()&&panoViewer?.ready){
     if(k==='arrowleft'||k==='a'){e.preventDefault();panoViewer.setView(panoViewer.yaw-.16,panoViewer.pitch)}
     else if(k==='arrowright'||k==='d'){e.preventDefault();panoViewer.setView(panoViewer.yaw+.16,panoViewer.pitch)}
